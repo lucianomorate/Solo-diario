@@ -2326,7 +2326,9 @@ export default function SoloDiarioApp() {
       const cobraHoy = prestamosCuotas.some((q) => q.fecha_vencimiento === today && !q.pagada);
 
       if (cobraHoy) {
-        const totalCuotasHoy = cuotasPendientes.reduce((sum, q) => sum + parseFloat(q.monto || 0), 0);
+        const totalCuotasHoy = prestamosCuotas
+          .filter((q) => q.fecha_vencimiento === today && !q.pagada)
+          .reduce((sum, q) => sum + parseFloat(q.monto || 0), 0);
         const atrasadas = cuotasPendientes.filter((q) => q.fecha_vencimiento < today).map((q) => q.fecha_vencimiento).sort();
         dueToday.push({
           clienteId: c.id,
