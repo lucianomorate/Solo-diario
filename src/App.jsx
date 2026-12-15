@@ -2292,15 +2292,16 @@ export default function SoloDiarioApp() {
 
     clientPrestamos.forEach((prestamo) => {
       const prestamosCuotas = cuotasPorCliente[prestamo.id] || [];
-      const cuotasVencidasHoy = prestamosCuotas.filter((q) => q.fecha_vencimiento === today && !q.pagada);
+      const cuotasPendientes = prestamosCuotas.filter((q) => q.fecha_vencimiento <= today && !q.pagada);
 
-      if (cuotasVencidasHoy.length > 0) {
-        const totalCuotasHoy = cuotasVencidasHoy.reduce((sum, q) => sum + parseFloat(q.monto || 0), 0);
+      if (cuotasPendientes.length > 0) {
+        const totalCuotasHoy = cuotasPendientes.reduce((sum, q) => sum + parseFloat(q.monto || 0), 0);
         dueToday.push({
           clienteId: c.id,
           cliente: c,
           prestamo: prestamo,
-          totalCuotasHoy: totalCuotasHoy
+          totalCuotasHoy: totalCuotasHoy,
+          atrasado: cuotasPendientes.some((q) => q.fecha_vencimiento < today)
         });
       }
     });
@@ -2368,7 +2369,9 @@ export default function SoloDiarioApp() {
       const clientPrestamos = Object.values(prestamoMap).filter((p) => p.cliente_id === c.id);
       const allClientCuotas = clientPrestamos.flatMap((p) => cuotasPorCliente[p.id] || []);
       const completed = allClientCuotas.length > 0 && allClientCuotas.every((cu) => cu.pagada);
+      const atrasado = allClientCuotas.some((cu) => !cu.pagada && cu.fecha_vencimiento < getToday());
       let badge = { cls: 'pending', text: 'Pendiente' };
+      if (atrasado) badge = { cls: 'overdue', text: 'Atrasado' };
       if (completed) badge = { cls: 'paid', text: 'Completado' };
       return { ...c, badgeStatus: badge, streak: [null, null, null, null, null, null, null] };
     });
@@ -2379,6 +2382,7 @@ export default function SoloDiarioApp() {
     const allPrestamosCuotas = cuotasPorCliente[item.prestamo.id] || [];
     const completed = allPrestamosCuotas.length > 0 && allPrestamosCuotas.every((cu) => cu.pagada);
     let badge = { cls: 'pending', text: 'Pendiente' };
+    if (item.atrasado) badge = { cls: 'overdue', text: 'Atrasado' };
     if (completed) badge = { cls: 'paid', text: 'Completado' };
     return {
       ...item.cliente,
