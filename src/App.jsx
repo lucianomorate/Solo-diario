@@ -582,7 +582,7 @@ function VistaCarpetas({ clients, prestamos, onDeleteClient, onLoadData, supabas
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 md:py-10 flex flex-col gap-5 pb-10">
+    <div className="sd-planilla">
       <div>
         <h1 className="sd-display" style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px' }}>Carpetas de Clientes</h1>
         <p style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Organizado por nombre</p>
@@ -624,8 +624,8 @@ function VistaCarpetas({ clients, prestamos, onDeleteClient, onLoadData, supabas
               {isExpanded && (
                 <div style={{ background: 'transparent', borderTop: '1px solid var(--border)' }}>
                   {clientesCarpeta.map((cliente, idxCarpeta) => (
-                    <div key={cliente.id} style={{ borderBottom: '1px solid var(--border)', padding: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ flex: 1 }}>
+                    <div key={cliente.id} className="sd-plan-row">
+                      <div className="sd-plan-info">
                         <div style={{ fontWeight: 600 }}>
                           <span
                             onClick={() => setExpandedNotasClienteId(expandedNotasClienteId === cliente.id ? null : cliente.id)}
@@ -707,7 +707,7 @@ function VistaCarpetas({ clients, prestamos, onDeleteClient, onLoadData, supabas
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+                      <div className="sd-plan-right">
                         <div
                           onClick={() => {
                             setEditingClientId(cliente.id);
