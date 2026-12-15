@@ -1618,6 +1618,7 @@ function PdfPreviewModal({ client, prestamo, cuotas, onClose, onDownload, pdfShe
 
   const today = new Date();
   const dateStr = today.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const todayStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
 
   return (
     <div className="sd-modal-overlay" onClick={onClose}>
@@ -1647,7 +1648,7 @@ function PdfPreviewModal({ client, prestamo, cuotas, onClose, onDownload, pdfShe
               <span>Fecha</span><span>Cuota</span><span>Monto</span><span style={{ textAlign: 'right' }}>Estado</span>
             </div>
             {cuotas.sort((a, b) => a.numero - b.numero).map((r) => {
-              const isOverdue = !r.pagada && new Date(r.fecha_vencimiento) < new Date();
+              const isOverdue = !r.pagada && r.fecha_vencimiento < todayStr;
               const statusColor = r.pagada ? '#2F8F5B' : isOverdue ? '#dc2626' : '#8A8071';
               const statusText = r.pagada ? 'Pagado' : isOverdue ? 'Atrasado' : 'Pendiente';
               return (
