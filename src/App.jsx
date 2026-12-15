@@ -1641,7 +1641,9 @@ function PdfPreviewModal({ client, prestamo, cuotas, onClose, onDownload, pdfShe
   const saldo = cuotas.filter((c) => !c.pagada).reduce((a, c) => a + c.monto, 0);
   const cuotasPagadas = cuotas.filter((c) => c.pagada).length;
   const cuotasPendientes = cuotas.filter((c) => !c.pagada).length;
-  const montoPrestado = prestamo ? prestamo.monto_prestado : client.monto_prestado;
+  const montoPrestado = cuotas.length > 0
+    ? cuotas.reduce((a, c) => a + Number(c.monto), 0)
+    : (prestamo ? prestamo.monto_prestado : client.monto_prestado);
 
   const today = new Date();
   const dateStr = today.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
