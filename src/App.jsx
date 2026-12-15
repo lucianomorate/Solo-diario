@@ -2426,9 +2426,9 @@ export default function SoloDiarioApp() {
       ) : (
         <div className="flex min-h-screen">
           <Sidebar screen={screen} goTo={goTo} onLogout={logout} />
-          <div className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 flex flex-col min-h-screen min-w-0">
             <TopBar screen={screen} goBack={goBack} dateLabel={dateLabel} />
-            <main className="flex-1 sd-main-content">
+            <main className="flex-1 min-w-0 sd-main-content">
               {screen === 'dashboard' && (
                 <Dashboard
                   clients={enrichedClients}
