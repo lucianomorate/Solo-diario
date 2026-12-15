@@ -40,6 +40,20 @@ function initials(name) {
   return name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
 }
 
+function diasEntre(desde, hasta) {
+  const [y1, m1, d1] = desde.split('-').map(Number);
+  const [y2, m2, d2] = hasta.split('-').map(Number);
+  return Math.round((new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1)) / 86400000);
+}
+
+function textoAtraso(dias) {
+  if (dias >= 7) {
+    const semanas = Math.floor(dias / 7);
+    return `Atrasado ${semanas} semana${semanas > 1 ? 's' : ''}`;
+  }
+  return `Atrasado ${dias} día${dias > 1 ? 's' : ''}`;
+}
+
 function formatShortDate(date) {
   // date is in YYYY-MM-DD format, parse it locally without UTC conversion
   const [year, month, day] = date.split('-').map(Number);
@@ -65,15 +79,28 @@ function DayDots({ streak }) {
   );
 }
 
-function StepProgress({ total, paid }) {
-  const items = Array.from({ length: total }, (_, i) => i + 1);
+function StepProgress({ cuotas }) {
+  const ordenadas = [...cuotas].sort((a, b) => a.numero - b.numero);
+  const hoy = new Date();
+  const hoyStr = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+  const primeraPendiente = ordenadas.find((c) => !c.pagada);
   return (
-    <div className="sd-steps">
-      {items.map((n) => {
-        const isPaid = n <= paid;
-        const isCurrent = n === paid + 1;
+    <div className="sd-card" style={{ padding: '4px 14px' }}>
+      {ordenadas.map((c) => {
+        const atrasada = !c.pagada && c.fecha_vencimiento < hoyStr;
+        const estado = c.pagada
+          ? { texto: 'Pagada', color: 'var(--green)' }
+          : atrasada
+            ? { texto: 'Atrasada', color: 'var(--red)' }
+            : c === primeraPendiente
+              ? { texto: 'Próxima', color: 'var(--amber)' }
+              : { texto: 'Pendiente', color: 'var(--muted)' };
         return (
-          <div key={n} className={`sd-step ${isPaid ? 'paid' : isCurrent ? 'current' : ''}`}>{n}</div>
+          <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '90px 1fr auto', alignItems: 'center', padding: '9px 0', borderBottom: '1px solid var(--border-light, rgba(0,0,0,0.05))', fontSize: '0.82rem' }}>
+            <span className="sd-mono" style={{ fontWeight: 700 }}>Cuota {c.numero}</span>
+            <span className="sd-mono" style={{ color: 'var(--muted)' }}>{formatShortDate(c.fecha_vencimiento)}</span>
+            <span style={{ fontWeight: 700, fontSize: '0.72rem', color: estado.color, textTransform: 'uppercase', letterSpacing: '0.03em' }}>{estado.texto}</span>
+          </div>
         );
       })}
     </div>
@@ -1514,7 +1541,7 @@ function PagoScreen({ client, cuotas, onConfirm, onDownload, onDelete, onModify,
 
       <div>
         <h2 style={sectionLabel}>Progreso del préstamo</h2>
-        <StepProgress total={cuotas.length} paid={cuotasPagadas} />
+        <StepProgress cuotas={cuotas} />
       </div>
 
       <div>
@@ -2294,15 +2321,18 @@ export default function SoloDiarioApp() {
     clientPrestamos.forEach((prestamo) => {
       const prestamosCuotas = cuotasPorCliente[prestamo.id] || [];
       const cuotasPendientes = prestamosCuotas.filter((q) => q.fecha_vencimiento <= today && !q.pagada);
+      const cobraHoy = prestamosCuotas.some((q) => q.fecha_vencimiento === today && !q.pagada);
 
-      if (cuotasPendientes.length > 0) {
+      if (cobraHoy) {
         const totalCuotasHoy = cuotasPendientes.reduce((sum, q) => sum + parseFloat(q.monto || 0), 0);
+        const atrasadas = cuotasPendientes.filter((q) => q.fecha_vencimiento < today).map((q) => q.fecha_vencimiento).sort();
         dueToday.push({
           clienteId: c.id,
           cliente: c,
           prestamo: prestamo,
           totalCuotasHoy: totalCuotasHoy,
-          atrasado: cuotasPendientes.some((q) => q.fecha_vencimiento < today)
+          atrasado: atrasadas.length > 0,
+          diasAtraso: atrasadas.length > 0 ? diasEntre(atrasadas[0], today) : 0
         });
       }
     });
@@ -2324,11 +2354,7 @@ export default function SoloDiarioApp() {
 
     const pagosHoyCount = allCuotas.filter((c) => c.fecha_pago === getToday()).length;
 
-    const atrasados = clients.filter((c) => {
-      const clientPrestamos = Object.values(prestamoMap).filter((p) => p.cliente_id === c.id);
-      const clientCuotas = clientPrestamos.flatMap((p) => cuotasPorCliente[p.id] || []);
-      return clientCuotas.some((q) => !q.pagada && new Date(q.fecha_vencimiento) < new Date());
-    }).length;
+    const atrasados = dueToday.filter((item) => item.atrasado).length;
 
     const carteraPendiente = allCuotas
       .filter((c) => !c.pagada)
@@ -2359,12 +2385,6 @@ export default function SoloDiarioApp() {
 
   const pdfPrestamo = selectedPrestamo;
 
-  const overdueClients = clients.filter((c) => {
-    const clientPrestamos = Object.values(prestamoMap).filter((p) => p.cliente_id === c.id);
-    const clientCuotas = clientPrestamos.flatMap((p) => cuotasPorCliente[p.id] || []);
-    return clientCuotas.some((q) => !q.pagada && new Date(q.fecha_vencimiento) < new Date());
-  });
-
   const enriquecerClientes = (clientList) => {
     return clientList.map((c) => {
       const clientPrestamos = Object.values(prestamoMap).filter((p) => p.cliente_id === c.id);
@@ -2383,7 +2403,7 @@ export default function SoloDiarioApp() {
     const allPrestamosCuotas = cuotasPorCliente[item.prestamo.id] || [];
     const completed = allPrestamosCuotas.length > 0 && allPrestamosCuotas.every((cu) => cu.pagada);
     let badge = { cls: 'pending', text: 'Pendiente' };
-    if (item.atrasado) badge = { cls: 'overdue', text: 'Atrasado' };
+    if (item.atrasado) badge = { cls: 'overdue', text: textoAtraso(item.diasAtraso) };
     if (completed) badge = { cls: 'paid', text: 'Completado' };
     return {
       ...item.cliente,
@@ -2393,7 +2413,7 @@ export default function SoloDiarioApp() {
       prestamo_id: item.prestamo.id
     };
   });
-  const enrichedOverdue = enriquecerClientes(overdueClients);
+  const enrichedOverdue = enrichedDueToday.filter((item) => item.badgeStatus.cls === 'overdue');
 
   return (
     <div className="sd-root">
