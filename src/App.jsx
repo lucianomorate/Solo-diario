@@ -301,16 +301,16 @@ function BottomNav({ screen, goTo, onLogout }) {
   return (
     <div className="sd-bottomnav md:hidden">
       <button className={`sd-bottomnav-btn ${screen === 'dashboard' || screen === 'pago' ? 'active' : ''}`} onClick={() => goTo('dashboard')}>
-        <Home size={19} /> Inicio
+        <span className="sd-bn-ico"><Home size={19} /></span> Inicio
       </button>
       <button className={`sd-bottomnav-btn ${screen === 'clientes' ? 'active' : ''}`} onClick={() => goTo('clientes')}>
-        <Users size={19} /> Clientes
+        <span className="sd-bn-ico"><Users size={19} /></span> Clientes
       </button>
-      <button className="sd-bottomnav-btn" onClick={() => goTo('agregar')}>
-        <div className="sd-fab"><Plus size={20} /></div>
+      <button className={`sd-bottomnav-btn ${screen === 'agregar' ? 'active' : ''}`} onClick={() => goTo('agregar')}>
+        <span className="sd-bn-ico sd-bn-add"><Plus size={18} /></span> Agregar
       </button>
       <button className={`sd-bottomnav-btn ${screen === 'historial' ? 'active' : ''}`} onClick={() => goTo('historial')}>
-        <BarChart3 size={19} /> Historial
+        <span className="sd-bn-ico"><BarChart3 size={19} /></span> Historial
       </button>
     </div>
   );
@@ -415,7 +415,7 @@ function PrestamosCliente({ client, prestamos, prestamoMap, cuotasPorCliente, on
 
 function Dashboard({ clients, dueToday, filtered, query, setQuery, openPago, openPagoFromPrestamo, goToClientePrestamos, goTo, stats, onOpenAtrasados }) {
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 md:px-8 md:py-8 flex flex-col gap-6">
+    <div className="sd-dashboard">
       <div>
         <h1 className="sd-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>Clientes de hoy</h1>
         {dueToday.length === 0 ? (
