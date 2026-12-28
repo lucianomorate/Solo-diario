@@ -307,7 +307,7 @@ function BottomNav({ screen, goTo, onLogout }) {
         <span className="sd-bn-ico"><Users size={19} /></span> Clientes
       </button>
       <button className={`sd-bottomnav-btn ${screen === 'entregas' ? 'active' : ''}`} onClick={() => goTo('entregas')}>
-        <span className="sd-bn-ico sd-bn-add"><Banknote size={18} /></span> Entregas
+        <span className="sd-bn-ico"><Banknote size={19} /></span> Entregas
       </button>
       <button className={`sd-bottomnav-btn ${screen === 'historial' ? 'active' : ''}`} onClick={() => goTo('historial')}>
         <span className="sd-bn-ico"><BarChart3 size={19} /></span> Historial
@@ -1255,7 +1255,14 @@ function EntregasMensual({ prestamos, clients }) {
   const [mesSel, setMesSel] = useState(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
   const key = `${mesSel.getFullYear()}-${String(mesSel.getMonth() + 1).padStart(2, '0')}`;
 
-  const delMes = Object.values(prestamos).filter((p) => (p.fecha_inicio || '').slice(0, 7) === key);
+  // Fecha de entrega: cuándo se cargó el préstamo (created_at). fecha_inicio es cuándo empieza a pagar.
+  const fechaEntrega = (p) => {
+    if (!p.created_at) return String(p.fecha_inicio || '');
+    const d = new Date(p.created_at);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const delMes = Object.values(prestamos).filter((p) => fechaEntrega(p).slice(0, 7) === key);
   const conPrestamo = new Set(delMes.map((p) => p.cliente_id));
 
   const nombreDe = (c) => (c ? c.nombre : 'Cliente eliminado');
@@ -1266,6 +1273,11 @@ function EntregasMensual({ prestamos, clients }) {
     .filter((c) => !conPrestamo.has(c.id))
     .sort((a, b) => nombreDe(a).localeCompare(nombreDe(b)));
   const totalMes = delMes.reduce((a, p) => a + (p.monto_prestado || 0), 0);
+
+  // Todos los préstamos, del más reciente al más antiguo (sin importar el mes seleccionado)
+  const todasEntregas = Object.values(prestamos)
+    .map((p) => ({ p, cliente: clients.find((c) => c.id === p.cliente_id) }))
+    .sort((a, b) => fechaEntrega(b.p).localeCompare(fechaEntrega(a.p)));
 
   const cambiarMes = (delta) => setMesSel(new Date(mesSel.getFullYear(), mesSel.getMonth() + delta, 1));
   const esMesActual = mesSel.getFullYear() === hoy.getFullYear() && mesSel.getMonth() === hoy.getMonth();
@@ -1300,20 +1312,34 @@ function EntregasMensual({ prestamos, clients }) {
       </div>
 
       <section>
-        <div style={titulo}>Recibieron préstamo ({entregados.length})</div>
-        {entregados.length === 0 ? (
-          <div className="sd-card" style={{ padding: '14px', color: 'var(--muted)', fontSize: '0.85rem' }}>Nadie recibió préstamo en este mes.</div>
+        <div style={titulo}>Todas las entregas ({todasEntregas.length}), de la más reciente</div>
+        {todasEntregas.length === 0 ? (
+          <div className="sd-card" style={{ padding: '14px', color: 'var(--muted)', fontSize: '0.85rem' }}>Todavía no hay préstamos cargados.</div>
         ) : (
           <div className="sd-card" style={{ padding: 0, overflow: 'hidden' }}>
-            {entregados.map(({ p, cliente }) => (
-              <div key={p.id} className="sd-plan-row">
-                <div className="sd-plan-info">
-                  <div style={{ fontWeight: 600 }}>{nombreDe(cliente)}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{p.cantidad_cuotas} cuotas de {fmt(p.valor_cuota)}</div>
-                </div>
-                <div className="sd-mono" style={{ fontWeight: 700, color: 'var(--amber)' }}>{fmt(p.monto_prestado)}</div>
-              </div>
-            ))}
+            {todasEntregas.map(({ p, cliente }, idx) => {
+              const f = fechaEntrega(p);
+              const mesKey = f.slice(0, 7);
+              const nuevoMes = idx === 0 || fechaEntrega(todasEntregas[idx - 1].p).slice(0, 7) !== mesKey;
+              const [y, m, d] = f.split('-');
+              const fechaTxt = d && m && y ? `${d}/${m}/${y}` : 'Sin fecha';
+              return (
+                <React.Fragment key={p.id}>
+                  {nuevoMes && (
+                    <div style={{ padding: '8px 12px', background: 'var(--surface2)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      {mesKey ? `${monthNames[Number(m) - 1]} ${y}` : 'Sin fecha de inicio'}
+                    </div>
+                  )}
+                  <div className="sd-plan-row">
+                    <div className="sd-plan-info">
+                      <div style={{ fontWeight: 600 }}>{nombreDe(cliente)}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{fechaTxt} · {p.cantidad_cuotas} cuotas de {fmt(p.valor_cuota)}</div>
+                    </div>
+                    <div className="sd-mono" style={{ fontWeight: 700, color: 'var(--amber)' }}>{fmt(p.monto_prestado)}</div>
+                  </div>
+                </React.Fragment>
+              );
+            })}
           </div>
         )}
       </section>
