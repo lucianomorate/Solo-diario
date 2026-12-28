@@ -18,7 +18,7 @@ const supabase = createClient(
 
 const fmt = (n) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n || 0);
 const INTERVALS = { Día: 1, Semana: 7, Quincena: 15, Mensual: 30 };
-const backTargets = { agregar: 'dashboard', nuevoCliente: 'agregar', nuevoPrestamo: 'agregar', nuevoPrestamoForm: 'nuevoPrestamo', prestamos: 'dashboard', pago: 'dashboard', clientesPrestamos: 'dashboard', historial: 'dashboard', clientes: 'dashboard' };
+const backTargets = { agregar: 'dashboard', nuevoCliente: 'agregar', nuevoPrestamo: 'agregar', nuevoPrestamoForm: 'nuevoPrestamo', prestamos: 'dashboard', pago: 'dashboard', clientesPrestamos: 'dashboard', historial: 'dashboard', entregas: 'dashboard', clientes: 'dashboard' };
 
 function calcularSiguienteFecha(fecha, frecuencia) {
   const [year, month, day] = fecha.split('-').map(Number);
@@ -306,8 +306,8 @@ function BottomNav({ screen, goTo, onLogout }) {
       <button className={`sd-bottomnav-btn ${screen === 'clientes' ? 'active' : ''}`} onClick={() => goTo('clientes')}>
         <span className="sd-bn-ico"><Users size={19} /></span> Clientes
       </button>
-      <button className={`sd-bottomnav-btn ${screen === 'agregar' ? 'active' : ''}`} onClick={() => goTo('agregar')}>
-        <span className="sd-bn-ico sd-bn-add"><Plus size={18} /></span> Agregar
+      <button className={`sd-bottomnav-btn ${screen === 'entregas' ? 'active' : ''}`} onClick={() => goTo('entregas')}>
+        <span className="sd-bn-ico sd-bn-add"><Banknote size={18} /></span> Entregas
       </button>
       <button className={`sd-bottomnav-btn ${screen === 'historial' ? 'active' : ''}`} onClick={() => goTo('historial')}>
         <span className="sd-bn-ico"><BarChart3 size={19} /></span> Historial
@@ -316,8 +316,9 @@ function BottomNav({ screen, goTo, onLogout }) {
   );
 }
 
-function TopBar({ screen, goBack, dateLabel }) {
-  const titles = { dashboard: 'Solo Diario', agregar: 'Agregar', nuevoCliente: 'Nuevo cliente', nuevoPrestamo: 'Nuevo préstamo', nuevoPrestamoForm: 'Nuevo préstamo', pago: 'Cobro', historial: 'Historial Mensual', clientes: 'Planilla de Clientes' };
+function TopBar({ screen, goBack, goTo, dateLabel }) {
+  const enFlujoAgregar = screen === 'agregar' || screen === 'nuevoCliente' || screen === 'nuevoPrestamo' || screen === 'nuevoPrestamoForm';
+  const titles = { dashboard: 'Solo Diario', agregar: 'Agregar', nuevoCliente: 'Nuevo cliente', nuevoPrestamo: 'Nuevo préstamo', nuevoPrestamoForm: 'Nuevo préstamo', pago: 'Cobro', historial: 'Historial Mensual', entregas: 'Entregas por mes', clientes: 'Planilla de Clientes' };
   return (
     <div className="sd-topbar">
       <div className="flex items-center gap-3">
@@ -331,6 +332,11 @@ function TopBar({ screen, goBack, dateLabel }) {
           {screen === 'dashboard' && <div style={{ fontSize: '0.66rem', color: 'var(--muted)' }}>{dateLabel}</div>}
         </div>
       </div>
+      {!enFlujoAgregar && (
+        <button className="sd-btn-primary sd-topbar-add" onClick={() => goTo('agregar')} aria-label="Agregar cliente" style={{ width: '40px', height: '40px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '12px' }}>
+          <Plus size={20} />
+        </button>
+      )}
     </div>
   );
 }
@@ -1143,8 +1149,14 @@ function HistorialMensual({ prestamos, cuotasPorCliente }) {
   const datosPorMes = {};
   const now = new Date();
 
-  // Inicializar últimos 12 meses
-  for (let i = 0; i < 12; i++) {
+  // Meses desde el primer préstamo hasta hoy (mínimo 12 meses)
+  const fechasPrestamos = Object.values(prestamos).map((p) => p.fecha_inicio).filter(Boolean).sort();
+  const primera = fechasPrestamos.length ? new Date(fechasPrestamos[0] + 'T00:00:00') : now;
+  const mesesAtras = Math.max(
+    11,
+    (now.getFullYear() - primera.getFullYear()) * 12 + (now.getMonth() - primera.getMonth())
+  );
+  for (let i = 0; i <= mesesAtras; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     datosPorMes[key] = { prestado: 0, ganancia: 0, mes: monthNames[d.getMonth()], año: d.getFullYear() };
@@ -1169,7 +1181,11 @@ function HistorialMensual({ prestamos, cuotasPorCliente }) {
           // Ganancia = valor de cuota - parte proporcional del monto prestado
           const prestamo = Object.values(prestamos).find((p) => p.id === c.prestamo_id);
           if (prestamo) {
-            const gananciaPorCuota = c.monto - (prestamo.monto_prestado / prestamo.cantidad_cuotas);
+            // Si el dueño editó la ganancia del préstamo, se reparte entre sus cuotas
+            const tieneGananciaEditada = prestamo.ganancia_personalizada !== null && prestamo.ganancia_personalizada !== undefined;
+            const gananciaPorCuota = tieneGananciaEditada
+              ? prestamo.ganancia_personalizada / prestamo.cantidad_cuotas
+              : c.monto - (prestamo.monto_prestado / prestamo.cantidad_cuotas);
             datosPorMes[key].ganancia += gananciaPorCuota;
           }
         }
@@ -1183,7 +1199,7 @@ function HistorialMensual({ prestamos, cuotasPorCliente }) {
     <div className="max-w-4xl mx-auto px-4 py-6 md:py-10 flex flex-col gap-5 pb-10">
       <div>
         <h1 className="sd-display" style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px' }}>Historial Mensual</h1>
-        <p style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Resumen de prestado y ganancia por mes</p>
+        <p style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Prestado por mes de inicio del préstamo. Ganancia solo de las cuotas ya cobradas, en el mes del cobro.</p>
       </div>
 
       <div style={{ overflowX: 'auto' }}>
@@ -1217,18 +1233,105 @@ function HistorialMensual({ prestamos, cuotasPorCliente }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginTop: '12px' }}>
         <div className="sd-card" style={{ padding: '14px' }}>
-          <div className="sd-stat-label" style={{ marginBottom: '5px' }}>Total Prestado (12 meses)</div>
+          <div className="sd-stat-label" style={{ marginBottom: '5px' }}>Total Prestado (todo el historial)</div>
           <div className="sd-mono" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--amber)' }}>
             {fmt(mesesOrdenados.reduce((a, k) => a + datosPorMes[k].prestado, 0))}
           </div>
         </div>
         <div className="sd-card" style={{ padding: '14px' }}>
-          <div className="sd-stat-label" style={{ marginBottom: '5px' }}>Total Ganancia (12 meses)</div>
+          <div className="sd-stat-label" style={{ marginBottom: '5px' }}>Total Ganancia cobrada (todo el historial)</div>
           <div className="sd-mono" style={{ fontSize: '1.1rem', fontWeight: 700, color: '#10b981' }}>
             {fmt(Math.round(mesesOrdenados.reduce((a, k) => a + datosPorMes[k].ganancia, 0)))}
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function EntregasMensual({ prestamos, clients }) {
+  const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const hoy = new Date();
+  const [mesSel, setMesSel] = useState(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+  const key = `${mesSel.getFullYear()}-${String(mesSel.getMonth() + 1).padStart(2, '0')}`;
+
+  const delMes = Object.values(prestamos).filter((p) => (p.fecha_inicio || '').slice(0, 7) === key);
+  const conPrestamo = new Set(delMes.map((p) => p.cliente_id));
+
+  const nombreDe = (c) => (c ? c.nombre : 'Cliente eliminado');
+  const entregados = delMes
+    .map((p) => ({ p, cliente: clients.find((c) => c.id === p.cliente_id) }))
+    .sort((a, b) => nombreDe(a.cliente).localeCompare(nombreDe(b.cliente)));
+  const noEntregados = clients
+    .filter((c) => !conPrestamo.has(c.id))
+    .sort((a, b) => nombreDe(a).localeCompare(nombreDe(b)));
+  const totalMes = delMes.reduce((a, p) => a + (p.monto_prestado || 0), 0);
+
+  const cambiarMes = (delta) => setMesSel(new Date(mesSel.getFullYear(), mesSel.getMonth() + delta, 1));
+  const esMesActual = mesSel.getFullYear() === hoy.getFullYear() && mesSel.getMonth() === hoy.getMonth();
+
+  const titulo = { fontSize: '0.78rem', fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '8px' };
+
+  return (
+    <div className="sd-planilla">
+      <div>
+        <h1 className="sd-display" style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px' }}>Entregas por mes</h1>
+        <p style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Quién recibió un préstamo en el mes y quién todavía no.</p>
+      </div>
+
+      <div className="sd-card" style={{ padding: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+        <button className="sd-icon-btn" onClick={() => cambiarMes(-1)} aria-label="Mes anterior"><ChevronLeft size={18} /></button>
+        <div style={{ textAlign: 'center' }}>
+          <div className="sd-display" style={{ fontSize: '1rem', fontWeight: 700 }}>{monthNames[mesSel.getMonth()]} {mesSel.getFullYear()}</div>
+          {esMesActual && <div style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>Mes actual</div>}
+        </div>
+        <button className="sd-icon-btn" onClick={() => cambiarMes(1)} disabled={esMesActual} aria-label="Mes siguiente" style={esMesActual ? { opacity: 0.4 } : undefined}><ChevronRight size={18} /></button>
+      </div>
+
+      <div className="sd-card" style={{ padding: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Entregados este mes</div>
+          <div className="sd-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--amber)' }}>{fmt(totalMes)}</div>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Personas / Sin préstamo</div>
+          <div className="sd-mono" style={{ fontSize: '1.05rem', fontWeight: 700 }}>{entregados.length} / {noEntregados.length}</div>
+        </div>
+      </div>
+
+      <section>
+        <div style={titulo}>Recibieron préstamo ({entregados.length})</div>
+        {entregados.length === 0 ? (
+          <div className="sd-card" style={{ padding: '14px', color: 'var(--muted)', fontSize: '0.85rem' }}>Nadie recibió préstamo en este mes.</div>
+        ) : (
+          <div className="sd-card" style={{ padding: 0, overflow: 'hidden' }}>
+            {entregados.map(({ p, cliente }) => (
+              <div key={p.id} className="sd-plan-row">
+                <div className="sd-plan-info">
+                  <div style={{ fontWeight: 600 }}>{nombreDe(cliente)}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{p.cantidad_cuotas} cuotas de {fmt(p.valor_cuota)}</div>
+                </div>
+                <div className="sd-mono" style={{ fontWeight: 700, color: 'var(--amber)' }}>{fmt(p.monto_prestado)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div style={titulo}>Sin préstamo este mes ({noEntregados.length})</div>
+        {noEntregados.length === 0 ? (
+          <div className="sd-card" style={{ padding: '14px', color: 'var(--muted)', fontSize: '0.85rem' }}>Todos los clientes recibieron préstamo este mes.</div>
+        ) : (
+          <div className="sd-card" style={{ padding: 0, overflow: 'hidden' }}>
+            {noEntregados.map((c) => (
+              <div key={c.id} className="sd-plan-row">
+                <div className="sd-plan-info" style={{ fontWeight: 600 }}>{nombreDe(c)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -2427,7 +2530,7 @@ export default function SoloDiarioApp() {
         <div className="flex min-h-screen">
           <Sidebar screen={screen} goTo={goTo} onLogout={logout} />
           <div className="flex-1 flex flex-col min-h-screen min-w-0">
-            <TopBar screen={screen} goBack={goBack} dateLabel={dateLabel} />
+            <TopBar screen={screen} goBack={goBack} goTo={goTo} dateLabel={dateLabel} />
             <main className="flex-1 min-w-0 sd-main-content">
               {screen === 'dashboard' && (
                 <Dashboard
@@ -2512,6 +2615,9 @@ export default function SoloDiarioApp() {
                   prestamos={prestamoMap}
                   cuotasPorCliente={cuotasPorCliente}
                 />
+              )}
+              {screen === 'entregas' && (
+                <EntregasMensual prestamos={prestamoMap} clients={clients} />
               )}
             </main>
           </div>
